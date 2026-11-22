@@ -8,24 +8,22 @@ import math
 from transforms3d.euler import euler2quat, quat2euler
 import time
 
-from nicol_api.nicol_env import NicolFactory
-from nicol_api.base import NicolPose
-from coppeliasim_zmqremoteapi_client import *
+from nicol_sim import create_nicol, NicolPose
 
 import argparse, json, time
 import scipy.spatial.distance as dist
 
 ############################ Initialize ######################################
-nicol = NicolFactory().create_nicol('coppelia', scene="./nicol.ttt", start_scene=False, talker=False)
+nicol = create_nicol()  # needs CoppeliaSim running with NICOL/nicol.ttt loaded
 head  = nicol.head()    # 3D-Printed head structure
 left  = nicol.left()    # Left  OpenManipulator + RH8D
 right = nicol.right()   # Right OpenManipulator + RH8D
-sim = nicol.nicol_adapter.sim
+sim = nicol.sim
 left_sensor = sim.getObject('/l_sensor')
 left_attachpoint = sim.getObject('/l_palm_attachPoint')
 right_sensor = sim.getObject('/r_sensor')
 right_attachpoint = sim.getObject('/r_palm_attachPoint')
-client = nicol.nicol_adapter.client
+client = nicol.client
 # print("\n"*30, "#"*114, '\n', "#"*114, '\n', 'The simulation starts!')
 
 # Set up useful dicts and global varibles.

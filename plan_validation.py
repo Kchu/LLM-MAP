@@ -22,8 +22,12 @@ parser.add_argument("--task_nums", type=int, default=1, help="Validate task_conf
 parser.add_argument("--indices", type=int, nargs="+", default=None,
                     help="Validate only these task indices, e.g. --indices 25 35 48.")
 parser.add_argument("--direct", action="store_true", help="Validate direct LLM plans instead of PDDL plans.")
+parser.add_argument("--ik", type=str, default=os.environ.get("NICOL_IK", "cycleik"), choices=["cycleik", "coppelia", "dls"],
+                    help="Inverse kinematics for the arms: cycleik (neural, default), coppelia (CoppeliaSim's built-in "
+                         "solver, no extra packages) or dls (damped least squares on the URDF). See NICOL/nicol_sim.py.")
 parser.add_argument("--wandb", action="store_true", help="Log results to Weights & Biases.")
 args = parser.parse_args()
+os.environ["NICOL_IK"] = args.ik  # read by NICOL/nicol_sim.py, also in the executor subprocesses
 
 # Heavy imports (simulator / NICOL stack) after argument parsing, so --help works without them
 from tasks import create_task
@@ -63,7 +67,7 @@ if log_wandb:
     )
 
 tasks_info = []
-banner(f"Plan validation of {method} plans on NICOL (CoppeliaSim)", task=task_name, model=model_name,
+banner(f"Plan validation of {method} plans on NICOL (CoppeliaSim)", task=task_name, model=model_name, ik=args.ik,
        instances=f"{indices} ({len(indices)})")
 for count, i in enumerate(indices, 1):
     print(f"\n{'-' * 80}")

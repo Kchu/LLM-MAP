@@ -7,19 +7,20 @@ The code runs LLM+MAP on the bimanual humanoid robot NICOL in CoppeliaSim and in
 
 [![LLM+MAP demo](https://markdown-videos-api.jorgenkh.no/url?url=https://youtu.be/i2j1WyNaBa8)](https://youtu.be/i2j1WyNaBa8)
 
-> [!NOTE]
-> **What can be run.** The NICOL API (`nicol_api`) is not open-sourced yet.
-> - **Runnable:** plan generation (`plan_generation.py`) works without the robot or simulator. So do `ablation_study.py` and `scene_understanding.py`.
-> - **Not runnable outside our setup:** the scripts that control NICOL in CoppeliaSim: `main.py`, `plan_validation.py` and `NICOL/task_config_generation.py`. They are included for reference.
+> **What can be run.**
+> - **Without a simulator:** `plan_generation.py`, `ablation_study.py` and `scene_understanding.py`.
+> - **With CoppeliaSim:** `main.py`, `plan_validation.py` and `NICOL/task_config_generation.py`, which control the NICOL robot. See [NICOL simulation](#nicol-simulation).
 
 ## Contents
 
 - [Tasks](#tasks)
+- [NICOL simulation](#nicol-simulation)
 - [Repository structure](#repository-structure)
 - [Installation](#installation)
 - [Usage](#usage)
 - [Outputs](#outputs)
 - [Troubleshooting](#troubleshooting)
+- [Acknowledgements](#acknowledgements)
 - [License](#license)
 
 ## Tasks
@@ -37,16 +38,36 @@ Each task config (`task_configs/<task>/task_config_<i>.json`) holds a randomly s
 
 `plan_generation.py` uses these configs directly, so no simulator is needed.
 
+## NICOL simulation
+
+The robot experiments run on NICOL in [CoppeliaSim](https://www.coppeliarobotics.com/).
+The simulation builds on [nicol_coppeliasim](https://github.com/knowledgetechnologyuhh/nicol_coppeliasim), the open-source CoppeliaSim environment of NICOL from the Knowledge Technology group at the University of Hamburg.
+
+In the paper, the robot was controlled through the **NICOL API** (`nicol_api`) by Lennart Clasmeier and Jan-Gerrit Habekost. It is the group's robot interface: the same calls drive the physical robot (via ROS) and the simulation, and it solves the arm kinematics with [CycleIK](https://github.com/jangerritha/CycleIK).
+This repository ships `NICOL/nicol_sim.py`, a stand-in driver for NICOL in CoppeliaSim. 
+
+### Inverse kinematics
+
+`plan_validation.py` and `main.py` take `--ik` to choose how the arms' joint angles are computed:
+
+| `--ik` | Solver | Extra setup |
+|---|---|---|
+| `cycleik` (default, recommended) | [CycleIK](https://github.com/jangerritha/CycleIK): a neural network trained for NICOL's arms. Used in the paper. | Install CycleIK (see [Installation](#installation)) |
+| `coppelia` | CoppeliaSim's built-in solver (simIK plugin, damped least squares) | None |
+| `dls` | Damped least squares on the URDF model, with `pytorch-kinematics` | A NICOL URDF: install CycleIK, which ships one, or set `NICOL_URDF=/path/to/NICOL.urdf` |
+
+To add another solver, write a class with `solve(pose)` that returns the 8 arm joint angles and register it in `IK_SOLVERS` in `NICOL/nicol_sim.py`.
+
 ## Repository structure
 
 ```
 ├── plan_generation.py          # Plan generation from the task configs (runnable, no simulator needed)
 ├── ablation_study.py           # LLM+P (single-agent BFWS only) vs. LLM+MAP on the saved LLM code (runnable)
 ├── scene_understanding.py      # Evaluate OWLv2 object-area recognition on images/ (runnable)
-├── main.py                     # Full run on NICOL: perception → planning → execution (needs NICOL API)
-├── plan_validation.py          # Execute saved plans on NICOL and measure success (needs NICOL API)
+├── main.py                     # Full run on NICOL: perception → planning → execution (needs CoppeliaSim)
+├── plan_validation.py          # Execute saved plans on NICOL and measure success (needs CoppeliaSim)
 ├── owlv2_inference.py          # OWLv2 detection + mapping of detections to table areas
-├── tasks.py                    # Task classes for the simulator (needs NICOL API)
+├── tasks.py                    # Task classes for the simulator (needs CoppeliaSim)
 ├── log_utils.py                # Console logging helpers
 ├── LLM/
 │   ├── LMP.py                  # LLM calls: llm_pddl (LLM+MAP) and llm_direct (LLM-direct baseline)
@@ -56,9 +77,10 @@ Each task config (`task_configs/<task>/task_config_<i>.json`) holds a randomly s
 │   ├── nicol.ttt               # CoppeliaSim scene with the NICOL robot
 │   ├── ServeWater.ttm, ServeFruit.ttm, StackBlock.ttm   # Task models
 │   ├── nicol_controller.py     # Runs a two-hand plan step by step
-│   ├── nicol_executor.py       # Robot skills via the NICOL API
+│   ├── nicol_executor.py       # Robot skills (grasp, pour, place, ...)
+│   ├── nicol_sim.py            # Stand-in driver for NICOL in CoppeliaSim, selectable arm IK
 │   ├── utils.py                # Plan parsing into per-hand commands
-│   └── task_config_generation.py   # Sample new task configs in the simulator (needs NICOL API)
+│   └── task_config_generation.py   # Sample new task configs in the simulator (needs CoppeliaSim)
 ├── task_configs/<task>/        # 100 scene configs per task
 └── images/                     # Example scene images from NICOL's eye camera
 ```
@@ -89,6 +111,17 @@ export OPENAI_API_KEY=...            # OpenAI models (gpt-4o, gpt-4.1, o1, ...)
 export OPENAI_BASE_URL=...           # optional: any OpenAI-compatible endpoint
 export DEEPSEEK_API_KEY=...          # optional: deepseek-* models
 ```
+
+**5. Simulator** (only for the scripts that control NICOL).
+1. Install CoppeliaSim **4.5.1**, as described in the [nicol_coppeliasim README](https://github.com/knowledgetechnologyuhh/nicol_coppeliasim). Newer versions may not work.
+2. Install CycleIK, the default IK solver. It must be an editable install, because it loads its config and the NICOL URDF from the cloned folder:
+
+```bash
+git clone https://github.com/jangerritha/CycleIK.git && pip install -e CycleIK
+```
+
+The pretrained NICOL weights are downloaded automatically on first use.
+Without CycleIK, run with `--ik coppelia` (see [Inverse kinematics](#inverse-kinematics) for the trade-offs).
 
 ## Usage
 
@@ -126,13 +159,15 @@ python ablation_study.py --task_name ServeFruit --task_nums 10        # LLM+P vs
 python scene_understanding.py --task_name StackBlock --task_nums 1    # OWLv2 area recognition on images/
 ```
 
-**Running on NICOL** (requires the NICOL API, not yet public). Start CoppeliaSim with `NICOL/nicol.ttt` loaded first.
+**Running on NICOL.** Start CoppeliaSim with `NICOL/nicol.ttt` loaded first.
 
 ```bash
 python plan_validation.py --task_name ServeFruit --model_name gpt-4.1 --task_nums 10   # execute generated plans
 python main.py --task_name ServeWater --model_name gpt-4.1 --task_nums 5               # perception → planning → execution
 python NICOL/task_config_generation.py --task_name ServeWater --task_nums 100          # sample new task configs
 ```
+
+Add `--ik coppelia` or `--ik dls` to `plan_validation.py` or `main.py` to run without CycleIK (see [Inverse kinematics](#inverse-kinematics)).
 
 ## Outputs
 
@@ -157,8 +192,19 @@ Intermediate planner files (PDDL files, BFWS output) are written to `./tmp/` and
 - **`BFWS planner 'bfws' not found`**: set `BFWS_BIN` (see [Installation](#installation)), or plan with FMAP only using `--use_bfws false`. The check runs before any LLM call.
 - **`Set OPENAI_API_KEY ...`**: export the API key for the model you use.
 - **`UPNoRequestedEngineAvailableException`** for FMAP: the generated scripts run with the same Python as the calling script. Make sure that environment has `up-fmap` installed and Java on its `PATH`.
-- **`ModuleNotFoundError: nicol_api`**: the script needs the NICOL API (see the note at the top).
+- **`ModuleNotFoundError: cycleik_pytorch`**: the default IK solver needs CycleIK. Install it (see [Installation](#installation)), or pick another solver with `--ik` (see [Inverse kinematics](#inverse-kinematics)).
 - **No plan found after 4 trials**: the LLM-generated problem may be unsolvable, for example a goal that cannot be reached from the initial state. Inspect `results/pddl_plans/<task>/llm_pddl_<i>.py` and run it directly with `python` to see the planners' output.
+
+## Acknowledgements
+
+The robot side of this work builds on NICOL and its software from the Knowledge Technology group at the University of Hamburg. From the robot down to its arm kinematics:
+
+1. **NICOL**: the robot used in the experiments.\
+   Paper: [NICOL: A Neuro-inspired Collaborative Semi-humanoid Robot that Bridges Social Interaction and Reliable Manipulation](https://ieeexplore.ieee.org/document/10304130) (Kerzel, Allgeuer, Strahl, Frick, Habekost, Eppe and Wermter).
+2. **[nicol_coppeliasim](https://github.com/knowledgetechnologyuhh/nicol_coppeliasim)**: the CoppeliaSim environment of NICOL, on which our simulation builds.\
+   Authors: Lennart Clasmeier, Jan-Gerrit Habekost.
+3. **[CycleIK](https://github.com/jangerritha/CycleIK)**: neural inverse kinematics for NICOL's arms. It solved the arm kinematics in the paper and is the default IK solver of `NICOL/nicol_sim.py`.\
+   Paper: [CycleIK: Neuro-inspired Inverse Kinematics](https://link.springer.com/chapter/10.1007/978-3-031-44207-0_38) (Habekost, Strahl, Allgeuer, Kerzel and Wermter).
 
 ## License
 

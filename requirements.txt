@@ -16,9 +16,9 @@ scikit-image
 matplotlib
 
 # Simulation / robot control: only for the NICOL scripts (main.py, plan_validation.py),
-# which additionally need the NICOL API (not yet open-sourced, see README)
+# The default (recommended) IK solver additionally needs CycleIK installed from source; --ik coppelia needs nothing more (see README)
 coppeliasim-zmqremoteapi-client
-pytorch-kinematics==0.7.5   # required by CycleIK
+pytorch-kinematics==0.7.5   # required by CycleIK and by --ik dls
 transforms3d
 scipy
 numpy<2

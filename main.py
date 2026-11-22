@@ -30,8 +30,12 @@ parser.add_argument("--configs_dir", type=str, default="./task_configs",
                     help="Root of existing task configs used with --load (<configs_dir>/<task_name>/task_config_<i>.json).")
 parser.add_argument("--output_dir", type=str, default=None,
                     help="Where configs, plans, images and CSVs of this run go. Default: ./results/main/<task_name>.")
+parser.add_argument("--ik", type=str, default=os.environ.get("NICOL_IK", "cycleik"), choices=["cycleik", "coppelia", "dls"],
+                    help="Inverse kinematics for the arms: cycleik (neural, default), coppelia (CoppeliaSim's built-in "
+                         "solver, no extra packages) or dls (damped least squares on the URDF). See NICOL/nicol_sim.py.")
 parser.add_argument("--wandb", action="store_true", help="Log results to Weights & Biases.")
 args = parser.parse_args()
+os.environ["NICOL_IK"] = args.ik  # read by NICOL/nicol_sim.py, also in the executor subprocesses
 
 task_name = args.task_name
 model_name = args.model_name

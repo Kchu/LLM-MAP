@@ -6,9 +6,7 @@ Copyright 2024, Planet Earth
 """
 import random
 import os, time
-from nicol_api.nicol_env import NicolFactory
-from nicol_api.base import NicolPose
-from coppeliasim_zmqremoteapi_client import *
+from NICOL.nicol_sim import create_nicol, NicolPose
 import itertools
 import json
 
@@ -21,11 +19,11 @@ task -- add description
 task -- check success condition
 """
 
-nicol = NicolFactory().create_nicol('coppelia', scene="./nicol.ttt", start_scene=False, talker=False)
+nicol = create_nicol()  # needs CoppeliaSim running with NICOL/nicol.ttt loaded
 head  = nicol.head()    # 3D-Printed head structure
 left  = nicol.left()    # Left OpenManipulator + RH8D
 right = nicol.right()   # Right OpenManipulator + RH8D
-sim = nicol.nicol_adapter.sim
+sim = nicol.sim
 
 random.seed(666)
 
